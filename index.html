@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Filtreleme Modali</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- FontAwesome - zaten mevcut ise kald�r�ls�n -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <!-- Select2 i�in (�oklu dropdown) GEREKL�-->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <!-- Select2 CSS -->
+    <!-- jQuery ve DataTable'ı HEAD'de yükleyin (JS dosyalarından önce) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <!-- Kendi CSS dosyam�z -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- ?? Filtreleme Modal� -->
+    <div id="customf-filter-modal" class="customf-modal">
+        <div class="customf-modal-content">
+            <div class="customf-modal-header">
+                <div class="customf-modal-title">
+                    <i class="fas fa-filter"></i>
+                    <h5>Filtreleme Seçenekleri</h5>
+                </div>
+                <span class="customf-close" title="Kapat">
+                    <i class="fas fa-times"></i>
+                </span>
+            </div>
+
+            <!-- Dropdown �stte ve sabit -->
+            <div class="customf-modal-dropdown">
+                <div class="customf-input-group">
+                    <label for="columnSelector">Filtrelenecek Sütunlar</label>
+                    <select id="columnSelector" class="select2-column-selector" style="width: 100%;" multiple></select>
+                </div>
+            </div>
+
+            <!-- Scroll edilebilir i�erik -->
+            <div class="customf-modal-body">
+                <form id="customf-dynamic-filter-form"></form>
+            </div>
+
+            <div class="customf-modal-footer">
+                <div class="customf-button-group">
+                    <button id="customf-clear-filter" class="customf-btn customf-clear-btn" type="button">Temizle</button>
+                    <button id="customf-apply-filter" class="customf-btn customf-filter-btn" type="submit">Filtrele</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Select2 JS -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <!-- js -->
+    <script src="script.js"></script>
+</body>
+</html>
