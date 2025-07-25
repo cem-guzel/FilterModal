@@ -31,12 +31,10 @@
                         titleAttr: "Filtreleme seçeneklerini aç",
                         className: "customf-filter-button",
                         action: function () {
-                            setTimeout(() => {
                                 populateColumnSelector("example1");
                                 generateCustomfFilterForm("example1");
                                 $('#customf-filter-modal').show();
                                 activateSelect2();
-                            }, 100);
                         }
                     }
                 ],
@@ -282,8 +280,16 @@ $('#customf-apply-filter').on('click', function () {
                                 break;
                             }
 
-                            if ((filterStartDate && cellDate < filterStartDate) || (filterEndDate && cellDate > filterEndDate)) {
-                                pass = false;
+                            if (filterStartDate && cellDate) {
+                                const cellTime = cellDate.getTime();
+                                const startTime = filterStartDate.getTime();
+                                if (cellTime < startTime) pass = false;
+                            }
+
+                            if (filterEndDate && cellDate && pass) { // pass kontrolü önceki filtrenin geçilip geçilmediğini kontrol eder
+                                const cellTime = cellDate.getTime();
+                                const endTime = filterEndDate.getTime();
+                                if (cellTime > endTime) pass = false;
                             }
                         }
                         break;
@@ -324,43 +330,86 @@ $('#customf-apply-filter').on('click', function () {
     }
 });
 function isValidDate(dateStr) {
-    if (dateStr instanceof Date) return true;
-    const parsed = parseDate(dateStr);
-    return parsed instanceof Date && !isNaN(parsed.getTime());
+    if (!dateStr || typeof dateStr !== 'string') return false;
+
+    // Şirketin kullandığı formatlar
+    const dateFormats = [
+        /^\d{1,2}\.\d{1,2}\.\d{4}$/,                          // dd.MM.yyyy
+        /^\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}$/,          // dd.MM.yyyy HH:mm
+        /^\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}:\d{2}$/     // dd.MM.yyyy HH:mm:ss
+    ];
+
+    // Format kontrolü
+    const isFormatValid = dateFormats.some(format => {
+        const match = dateStr.match(format);
+        return match && match[0] === dateStr; // Tam eşleşme kontrolü
+    });
+    if (!isFormatValid) return false;
+
+    // Gerçek tarih kontrolü
+    const date = parseDate(dateStr);
+    if (!date || isNaN(date.getTime())) return false;
+
+    // Gün/Ay kontrolü (32.01 gibi geçersiz tarihleri yakala)
+    const parts = dateStr.split(/[\.\s:]/);
+    const day = parseInt(parts[0]);
+    const month = parseInt(parts[1]);
+    const year = parseInt(parts[2]);
+
+    return (
+        month >= 1 && month <= 12 &&
+        day >= 1 && day <= new Date(year, month, 0).getDate()
+    );
 }
 
 function parseDate(dateStr) {
+    dateStr = dateStr.replace(/\s+/g, ' ').replace(/[\u00A0]/g, ' ').trim();
+    // 1. Ön kontroller
     if (dateStr instanceof Date) return dateStr;
-    if (!dateStr || typeof dateStr !== 'string' ) return null;
+    if (!dateStr || typeof dateStr !== 'string') return null;
 
- 
-    const iso = new Date(dateStr);
-    if (!isNaN(iso.getTime())) return iso;
+    const trimmedStr = dateStr.trim();
+    if (trimmedStr === "") return null;
 
- 
-    const turkishDateRegex = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
-    const turkishDateTimeRegex = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})(:\d{2})?$/;
-    let match;
+    // 2. ISO format denemesi
+    const isoDate = new Date(trimmedStr);
+    if (!isNaN(isoDate.getTime())) return isoDate;
 
-    match = dateStr.match(turkishDateTimeRegex);
-    if (match) {
-        const year = parseInt(match[3]);
-        const month = parseInt(match[2]) - 1;
-        const day = parseInt(match[1]);
-        const hour = parseInt(match[4]);
-        const minute = parseInt(match[5]);
-        const second = match[6] ? parseInt(match[6].substring(1)) : 0;
-        return new Date(year, month, day, hour, minute, second);
+    // 3. Şirketin kullandığı formatlar
+    const formats = [
+        // Format 1: dd.MM.yyyy HH:mm:ss
+        {
+            regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
+            handler: (m) => new Date(m[3], m[2] - 1, m[1], m[4], m[5], m[6])
+        },
+        // Format 2: dd.MM.yyyy HH:mm
+        {
+            regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/,
+            handler: (m) => new Date(m[3], m[2] - 1, m[1], m[4], m[5])
+        },
+        // Format 3: dd.MM.yyyy
+        {
+            regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,
+            handler: (m) => new Date(m[3], m[2] - 1, m[1])
+        }
+    ];
+
+    // Formatları deneyelim
+    for (const { regex, handler } of formats) {
+        const match = trimmedStr.match(regex);
+        if (match) {
+            try {
+                const date = handler(match.map(Number));
+                if (!isNaN(date.getTime())) {
+                    return date;
+                }
+            } catch (e) {
+                console.error("Tarih dönüşüm hatası:", e);
+            }
+        }
     }
-    match = dateStr.match(turkishDateRegex);
-    if (match) {
-        const year = parseInt(match[3]);
-        const month = parseInt(match[2]) - 1;
-        const day = parseInt(match[1]);
-        return new Date(year, month, day);
-    }
 
-    return null; 
+    return null;
 }
 
 function cacheColumnDataAndTypes(tableId) {
@@ -371,48 +420,69 @@ function cacheColumnDataAndTypes(tableId) {
     columnTypesCache = {};
     parsedDatesCache = [];
 
-    const sampleDataForTypeDetection = [];
-    const step = Math.max(1, Math.floor(allData.length / Math.min(allData.length, 500)));
-    for (let i = 0; i < allData.length && sampleDataForTypeDetection.length < 500; i += step) {
-        sampleDataForTypeDetection.push(allData[i]);
-    }
+    // 1. Sütun başlıklarına göre ön filtreleme (Opsiyonel)
+    table.columns().every(function (index) {
+        const colHeader = this.header();
+        const colName = $(colHeader).text().trim().toLowerCase();
 
-    for (let i = 0; i < columnsCount; i++) {
-        const colHeader = table.column(i).header();
-        const colName = $(colHeader).text().trim();
-        if (!colName || colName === "İşlemler") {
-            columnTypesCache[i] = 'ignored';
-            continue;
+        // Eğer sütun adında 'tarih' geçiyorsa otomatik date olarak işaretle
+        if (colName.includes('tarih') || colName.includes('date')) {
+            columnTypesCache[index] = 'date';
         }
+    });
 
-        const values = sampleDataForTypeDetection.map(row => {
-            const cell = row[i];
+    // 2. Veri analizi ile tip tespiti
+    const sampleSize = Math.min(300, allData.length); // Performans için örneklem
+    for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
+        // Önceden tanımlanmışsa atla
+        if (columnTypesCache[colIndex]) continue;
+
+        let dateCount = 0;
+        let numberCount = 0;
+        let totalChecked = 0;
+
+        // Sütundaki verileri analiz et
+        for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
+            const cell = allData[rowIndex][colIndex];
+            if (!cell) continue;
+
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = cell;
-            return (tempDiv.textContent || tempDiv.innerText || "").trim();
-        }).filter(v => v);
+            const cellText = (tempDiv.textContent || tempDiv.innerText || "").trim();
 
-        if (values.length === 0) {
-            columnTypesCache[i] = 'text';
-            continue;
+            // Boş hücreleri atla
+            if (!cellText) continue;
+            totalChecked++;
+
+            // Tarih kontrolü (Geliştirilmiş)
+            if (isValidDate(cellText)) {
+                dateCount++;
+            }
+            // Sayı kontrolü
+            else if (!isNaN(parseFloat(cellText.replace(',', '.')))) {
+                numberCount++;
+            }
         }
 
-        const dateCount = values.filter(v => isValidDate(v)).length;
-        const numberCount = values.filter(v => !isNaN(parseFloat(v.replace(',', '.')))).length;
-
-        if (dateCount / values.length > 0.7) {
-            columnTypesCache[i] = 'date';
-        } else if (numberCount / values.length > 0.7) {
-            columnTypesCache[i] = 'number';
+        // Tip belirleme (Threshold: %60'dan fazla eşleşme)
+        if (totalChecked > 0) {
+            if (dateCount / totalChecked > 0.6) {
+                columnTypesCache[colIndex] = 'date';
+            } else if (numberCount / totalChecked > 0.6) {
+                columnTypesCache[colIndex] = 'number';
+            } else {
+                columnTypesCache[colIndex] = 'text';
+            }
         } else {
-            columnTypesCache[i] = 'text';
+            columnTypesCache[colIndex] = 'text'; // Varsayılan
         }
     }
 
+    // 3. Tarih verilerini önbelleğe al
     allData.forEach((row, rowIndex) => {
-        parsedDatesCache[rowIndex] = {};
+        if (!parsedDatesCache[rowIndex]) parsedDatesCache[rowIndex] = {};
         for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
-            if (columnTypesCache[colIndex] === 'date') {
+            if (columnTypesCache[colIndex] === 'date' && !parsedDatesCache[rowIndex][colIndex]) {
                 const cell = row[colIndex];
                 const tempDiv = document.createElement('div');
                 tempDiv.innerHTML = cell;
@@ -421,8 +491,6 @@ function cacheColumnDataAndTypes(tableId) {
             }
         }
     });
-
- 
 }
 
 document.addEventListener('DOMContentLoaded', function () {
