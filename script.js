@@ -466,9 +466,9 @@ function cacheColumnDataAndTypes(tableId) {
 
         // Tip belirleme (Threshold: %60'dan fazla eşleşme)
         if (totalChecked > 0) {
-            if (dateCount / totalChecked > 0.6) {
+            if (dateCount / totalChecked > 0.75) {
                 columnTypesCache[colIndex] = 'date';
-            } else if (numberCount / totalChecked > 0.6) {
+            } else if (numberCount / totalChecked > 0.75) {
                 columnTypesCache[colIndex] = 'number';
             } else {
                 columnTypesCache[colIndex] = 'text';
