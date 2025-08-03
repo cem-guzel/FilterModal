@@ -3,6 +3,7 @@
         let selectedColumns = [];
         let columnTypesCache = {}; 
         let parsedDatesCache = []; 
+let parsedDatesCache2 = []; 
         $(document).ready(function () {
             const table = $('#example1').DataTable({
                 responsive: true,
@@ -504,3 +505,4 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 });
         
+
