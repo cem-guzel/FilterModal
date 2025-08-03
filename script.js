@@ -3,7 +3,6 @@
         let selectedColumns = [];
         let columnTypesCache = {}; 
         let parsedDatesCache = []; 
-let parsedDatesCache2 = []; 
         $(document).ready(function () {
             const table = $('#example1').DataTable({
                 responsive: true,
@@ -139,6 +138,11 @@ function generateCustomfFilterForm(tableId) {
                     formHtml += `<input type="datetime-local" class="filter-input" data-type="date-start" data-index="${index}" value="${startVal}">`;
                     formHtml += `<input type="datetime-local" class="filter-input" data-type="date-end" data-index="${index}" value="${endVal}">`;
                     formHtml += `</div>`;
+                console.log("[DEBUG] Tarih Input Değerleri:",
+                     "Sütun:", colName,
+                     "Start:", startVal,
+                     "End:", endVal
+                 );
                 } else if (columnType === 'number') {
                     const min = (prev['range'] && !isNaN(prev['range'][0])) ? prev['range'][0] : '';
                     const max = (prev['range'] && !isNaN(prev['range'][1])) ? prev['range'][1] : '';
@@ -206,6 +210,7 @@ $(document).on('change', '#columnSelector', function () {
 });
 
 $('#customf-apply-filter').on('click', function () {
+        console.log("[DEBUG] Uygulanan Filtreler:", previousFilterValues);
     try {
         const table = $('#example1').DataTable();
         selectedColumns = $('#columnSelector').val()?.map(Number) || [];
@@ -273,7 +278,15 @@ $('#customf-apply-filter').on('click', function () {
                             const cellDate = parsedDatesCache[dataIndex]?.[colIndex];
                             const filterStartDate = dateFilters.start ? new Date(dateFilters.start) : null;
                             const filterEndDate = dateFilters.end ? new Date(dateFilters.end) : null;
-
+                        
+                        if (dataIndex < 3) { 
+                            console.log("[DEBUG] Filtre Tarih Aralığı (" + dataIndex + ". satır):",
+                                "Start:", filterStartDate,
+                                "End:", filterEndDate,
+                                "Hücre Tarihi:", cellDate
+                            );
+                        }
+                                
                             if (!cellDate) {
                                 if (filterStartDate || filterEndDate) {
                                     pass = false;
@@ -364,45 +377,61 @@ function isValidDate(dateStr) {
 }
 
 function parseDate(dateStr) {
+        console.log("[DEBUG] parseDate Girdisi:", dateStr); 
+if (!dateStr) {
+    console.warn("[WARN] Boş tarih değeri!");
+    return null;
+}
+
+const tempDiv = document.createElement('div');
+tempDiv.innerHTML = dateStr;
+dateStr = (tempDiv.textContent || tempDiv.innerText || "").trim();
+        
     dateStr = dateStr.replace(/\s+/g, ' ').replace(/[\u00A0]/g, ' ').trim();
-    // 1. Ön kontroller
+
     if (dateStr instanceof Date) return dateStr;
     if (!dateStr || typeof dateStr !== 'string') return null;
 
     const trimmedStr = dateStr.trim();
     if (trimmedStr === "") return null;
 
-    // 2. ISO format denemesi
+
     const isoDate = new Date(trimmedStr);
     if (!isNaN(isoDate.getTime())) return isoDate;
 
-    // 3. Şirketin kullandığı formatlar
+
     const formats = [
-        // Format 1: dd.MM.yyyy HH:mm:ss
+
         {
             regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
             handler: (m) => new Date(m[3], m[2] - 1, m[1], m[4], m[5], m[6])
         },
-        // Format 2: dd.MM.yyyy HH:mm
+    
         {
             regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/,
             handler: (m) => new Date(m[3], m[2] - 1, m[1], m[4], m[5])
         },
-        // Format 3: dd.MM.yyyy
+  
         {
             regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,
             handler: (m) => new Date(m[3], m[2] - 1, m[1])
         }
     ];
 
-    // Formatları deneyelim
+
     for (const { regex, handler } of formats) {
         const match = trimmedStr.match(regex);
         if (match) {
             try {
                 const date = handler(match.map(Number));
                 if (!isNaN(date.getTime())) {
-                    return date;
+                        const date = handler(match);
+                    if (!date) {
+                            console.error("[ERROR] Tarih parse edilemedi! Değer:", dateStr, "Kullanılan Formatlar:", formats);
+                        } else {
+                            console.log("[DEBUG] Başarılı Tarih Parse:", date);
+                        }
+                        return date;
                 }
             } catch (e) {
                 console.error("Tarih dönüşüm hatası:", e);
@@ -413,74 +442,97 @@ function parseDate(dateStr) {
     return null;
 }
 
-function cacheColumnDataAndTypes(tableId) {
-    const table = $(`#${tableId}`).DataTable();
-    const allData = table.rows().data().toArray();
-    const columnsCount = table.columns().header().toArray().length;
+      function cacheColumnDataAndTypes(tableId) {
+        const table = $(`#${tableId}`).DataTable();
+        const allData = table.rows().data().toArray();
+        const columnsCount = table.columns().header().toArray().length;
 
-    columnTypesCache = {};
-    parsedDatesCache = [];
+        columnTypesCache = {};
+        parsedDatesCache = [];
 
-    // 1. Sütun başlıklarına göre ön filtreleme (Opsiyonel)
-    table.columns().every(function (index) {
-        const colHeader = this.header();
-        const colName = $(colHeader).text().trim().toLowerCase();
+    
+        table.columns().every(function(index) {
+            const colHeader = this.header();
+            const colName = $(colHeader).text().trim().toLowerCase();
 
-        // Eğer sütun adında 'tarih' geçiyorsa otomatik date olarak işaretle
-        if (colName.includes('tarih') || colName.includes('date')) {
-            columnTypesCache[index] = 'date';
-        }
-    });
-
-    // 2. Veri analizi ile tip tespiti
-    const sampleSize = Math.min(300, allData.length); // Performans için örneklem
-    for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
-        // Önceden tanımlanmışsa atla
-        if (columnTypesCache[colIndex]) continue;
-
-        let dateCount = 0;
-        let numberCount = 0;
-        let totalChecked = 0;
-
-        // Sütundaki verileri analiz et
-        for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
-            const cell = allData[rowIndex][colIndex];
-            if (!cell) continue;
-
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = cell;
-            const cellText = (tempDiv.textContent || tempDiv.innerText || "").trim();
-
-            // Boş hücreleri atla
-            if (!cellText) continue;
-            totalChecked++;
-
-            // Tarih kontrolü (Geliştirilmiş)
-            if (isValidDate(cellText)) {
-                dateCount++;
+      
+            if (colName.includes('tarih') || colName.includes('date')) {
+                columnTypesCache[index] = 'date';
             }
-            // Sayı kontrolü
-            else if (!isNaN(parseFloat(cellText.replace(',', '.')))) {
-                numberCount++;
-            }
-        }
+        });
 
-        // Tip belirleme (Threshold: %60'dan fazla eşleşme)
-        if (totalChecked > 0) {
-            if (dateCount / totalChecked > 0.75) {
-                columnTypesCache[colIndex] = 'date';
-            } else if (numberCount / totalChecked > 0.75) {
-                columnTypesCache[colIndex] = 'number';
+        const sampleSize = Math.min(300, allData.length); 
+        for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
+
+            if (columnTypesCache[colIndex]) continue;
+
+
+
+const uniqueValues = new Set();
+for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
+    const cell = allData[rowIndex][colIndex];
+    if (!cell) continue;
+
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = cell;
+    const cellText = (tempDiv.textContent || tempDiv.innerText || "").trim();
+
+    if (cellText) {
+        uniqueValues.add(cellText);
+        if (uniqueValues.size > 10) break; 
+    }
+}
+
+
+if (uniqueValues.size > 0 && uniqueValues.size <= 10) {
+    columnTypesCache[colIndex] = 'select';
+    continue;
+}
+
+
+            let dateCount = 0;
+            let numberCount = 0;
+            let totalChecked = 0;
+
+
+            for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
+                const cell = allData[rowIndex][colIndex];
+                if (!cell) continue;
+
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = cell;
+                const cellText = (tempDiv.textContent || tempDiv.innerText || "").trim();
+
+
+                if (!cellText) continue;
+                totalChecked++;
+
+
+                if (isValidDate(cellText)) {
+                    dateCount++;
+                }
+
+                else if (!isNaN(parseFloat(cellText.replace(',', '.')))) {
+                    numberCount++;
+                }
+            }
+
+
+            if (totalChecked > 0) {
+                if (dateCount / totalChecked > 0.6) {
+                    columnTypesCache[colIndex] = 'date';
+                } else if (numberCount / totalChecked > 0.75) {
+                    columnTypesCache[colIndex] = 'number';
+                } else {
+                    columnTypesCache[colIndex] = 'text';
+                }
             } else {
                 columnTypesCache[colIndex] = 'text';
             }
-        } else {
-            columnTypesCache[colIndex] = 'text'; // Varsayılan
         }
-    }
 
-    // 3. Tarih verilerini önbelleğe al
-    allData.forEach((row, rowIndex) => {
+
+                allData.forEach((row, rowIndex) => {
         if (!parsedDatesCache[rowIndex]) parsedDatesCache[rowIndex] = {};
         for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
             if (columnTypesCache[colIndex] === 'date' && !parsedDatesCache[rowIndex][colIndex]) {
@@ -489,9 +541,17 @@ function cacheColumnDataAndTypes(tableId) {
                 tempDiv.innerHTML = cell;
                 const cellText = (tempDiv.textContent || tempDiv.innerText || "").trim();
                 parsedDatesCache[rowIndex][colIndex] = parseDate(cellText);
-            }
+
+             if (!parsedDatesCache[rowIndex][colIndex]) {
+             console.error("Tarih parse edilemedi:", cellText, "Satır:", rowIndex, "Sütun:", colIndex);
+            }}
         }
     });
+
+    console.log("[DEBUG] Sütun Tipleri:", columnTypesCache);
+    console.log("[DEBUG] Önbelleklenmiş Tarihler (İlk 5 Satır):", parsedDatesCache.slice(0, 5));
+
+
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -505,4 +565,5 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 });
         
+
 
