@@ -354,25 +354,23 @@ function isValidDate(dateStr) {
     console.log("[DEBUG] Özel Tarih Formatı Kabul Edildi:", dateStr);
     return true;
 }
-    // Şirketin kullandığı formatlar
+
     const dateFormats = [
         /^\d{1,2}\.\d{1,2}\.\d{4}$/,                          // dd.MM.yyyy
         /^\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}$/,          // dd.MM.yyyy HH:mm
         /^\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}:\d{2}$/     // dd.MM.yyyy HH:mm:ss
     ];
 
-    // Format kontrolü
+
     const isFormatValid = dateFormats.some(format => {
         const match = dateStr.match(format);
-        return match && match[0] === dateStr; // Tam eşleşme kontrolü
+        return match && match[0] === dateStr; 
     });
     if (!isFormatValid) return false;
 
-    // Gerçek tarih kontrolü
     const date = parseDate(dateStr);
     if (!date || isNaN(date.getTime())) return false;
 
-    // Gün/Ay kontrolü (32.01 gibi geçersiz tarihleri yakala)
     const parts = dateStr.split(/[\.\s:]/);
     const day = parseInt(parts[0]);
     const month = parseInt(parts[1]);
@@ -384,72 +382,67 @@ function isValidDate(dateStr) {
     );
 }
 
-function parseDate(dateStr) {
-        console.log("[DEBUG] parseDate Girdisi:", dateStr); 
-if (!dateStr) {
-    console.warn("[WARN] Boş tarih değeri!");
-    return null;
-}
-        if (dateStr instanceof Date && !isNaN(dateStr.getTime())) {
-    return dateStr;
-}
+    function parseDate(dateStr) {
+    console.log("[DEBUG] parseDate Girdisi:", dateStr);
+    if (!dateStr) {
+        console.warn("[WARN] Boş tarih değeri!");
+        return null;
+    }
 
-// Eğer object ise ve toString() metodu varsa kullan
-if (typeof dateStr === 'object' && dateStr.toString) {
-    dateStr = dateStr.toString();
-}
-const tempDiv = document.createElement('div');
-tempDiv.innerHTML = dateStr;
-dateStr = (tempDiv.textContent || tempDiv.innerText || "").trim();
-        
+    if (dateStr instanceof Date && !isNaN(dateStr.getTime())) {
+        return dateStr;
+    }
+
+    if (typeof dateStr === 'object' && dateStr.toString) {
+        dateStr = dateStr.toString();
+    }
+
+
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = dateStr;
+    dateStr = (tempDiv.textContent || tempDiv.innerText || "").trim();
+
+   
     dateStr = dateStr.replace(/\s+/g, ' ').replace(/[\u00A0]/g, ' ').trim();
 
-    if (dateStr instanceof Date) return dateStr;
+   
     if (!dateStr || typeof dateStr !== 'string') return null;
 
-    const trimmedStr = dateStr.trim();
-    if (trimmedStr === "") return null;
+  
+    const trimmedStr = dateStr;
 
 
-    const isoDate = new Date(trimmedStr);
-    if (!isNaN(isoDate.getTime())) return isoDate;
+    if (/^\d{4}-\d{2}-\d{2}([T\s].*)?$/.test(trimmedStr)) {
+        const isoDate = new Date(trimmedStr);
+        if (!isNaN(isoDate.getTime())) return isoDate;
+    }
+
+
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(trimmedStr) || /^\d{4}\/\d{2}\/\d{2}/.test(trimmedStr)) {
+        const tryDate = new Date(trimmedStr);
+        if (!isNaN(tryDate.getTime())) return tryDate;
+    }
 
 
     const formats = [
-
-        {
-            regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
-            handler: (m) => new Date(m[3], m[2] - 1, m[1], m[4], m[5], m[6])
-        },
-    
-        {
-            regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/,
-            handler: (m) => new Date(m[3], m[2] - 1, m[1], m[4], m[5])
-        },
-  
-        {
-            regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,
-            handler: (m) => new Date(m[3], m[2] - 1, m[1])
-        }
+        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/, handler: (m) => new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6])) },
+        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/, handler: (m) => new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5])) },
+        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, handler: (m) => new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) }
     ];
-
 
     for (const { regex, handler } of formats) {
         const match = trimmedStr.match(regex);
         if (match) {
             try {
-                const date = handler(match.map(Number));
-                if (!isNaN(date.getTime())) {
-                        const date = handler(match);
-                   
-                        return date;
-                }
+                const date = handler(match);
+                if (!isNaN(date.getTime())) return date;
             } catch (e) {
                 console.error("Tarih dönüşüm hatası:", e);
             }
         }
     }
 
+    console.warn("Tarih formatı tanınmadı:", dateStr);
     return null;
 }
 
@@ -569,6 +562,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 });
         
+
 
 
 
