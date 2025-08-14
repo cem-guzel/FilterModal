@@ -1,9 +1,9 @@
-
         let previousFilterValues = {};
         let selectedColumns = [];
-        let columnTypesCache = {}; 
-        let parsedDatesCache = []; 
+        let columnTypesCache = {};
+        let parsedDatesCache = [];
         $(document).ready(function () {
+              
             const table = $('#example1').DataTable({
                 responsive: true,
                 autoWidth: false,
@@ -11,7 +11,6 @@
                 deferRender: true,
                 scrollY: '60vh',
                 scrollCollapse: true,
-                scroller: true,
                 order: [],
                 language: {
                     url: "//cdn.datatables.net/plug-ins/1.13.6/i18n/tr.json"
@@ -43,7 +42,37 @@
             cacheColumnDataAndTypes("example1");
         });
 
-function activateSelect2() {
+        function stripHtml(x) {
+    const div = document.createElement('div');
+    div.innerHTML = String(x ?? '');
+    return (div.textContent || '').replace(/\s+/g, ' ').replace(/\u00A0/g, ' ').trim();
+}
+        function cellToText(cell) {
+    if (cell == null) return '';
+
+   
+    if (cell instanceof Date && !isNaN(cell)) return cell.toISOString();
+
+
+    if (typeof cell === 'object') {
+        if ('value' in cell) return cellToText(cell.value);
+        if ('text'  in cell) return cellToText(cell.text);
+        if ('name'  in cell) return cellToText(cell.name);
+        if ('title' in cell) return cellToText(cell.title);
+        if ('html'  in cell) return stripHtml(cell.html);
+        return stripHtml(cell);
+    }
+
+
+    return stripHtml(cell);
+}
+function normTR(s){
+  if(s==null) return '';
+  let t=s.toString().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+  t=t.replace(/İ/g,'I').replace(/ı/g,'i');
+  return t.toLocaleLowerCase('tr');
+}
+        function activateSelect2() {
     if ($('#columnSelector').data('select2')) {
         $('#columnSelector').select2('destroy');
     }
@@ -127,11 +156,11 @@ function generateCustomfFilterForm(tableId) {
                 if (!colName || colName === "İşlemler") return;
 
                 const columnType = columnTypesCache[index] || 'text';
-             
+
                 const prev = previousFilterValues[index] || {};
 
                 formHtml += `<div class="customf-input-group"><label>${colName}</label>`;
-                if (columnType === 'date') {                
+                if (columnType === 'date') {
                     const startVal = (prev['date'] && prev['date'].start) ? prev['date'].start : '';
                     const endVal = (prev['date'] && prev['date'].end) ? prev['date'].end : '';
                     formHtml += `<div class="customf-inline-inputs">`;
@@ -197,7 +226,7 @@ function getEmptyPlaceholder() {
 
 $('#customf-clear-filter').on('click', function () {
     $('#columnSelector').val(null).trigger('change');
-    previousFilterValues = {}; 
+    previousFilterValues = {};
     generateCustomfFilterForm("example1");
     $.fn.dataTable.ext.search = [];
     $('#example1').DataTable().draw();
@@ -233,15 +262,15 @@ $('#customf-apply-filter').on('click', function () {
                     ];
                 } else if (type === 'date-start' || type === 'date-end') {
                     if (!currentActiveFilters[index]['date']) currentActiveFilters[index]['date'] = { start: null, end: null };
-                    if (type === 'date-start') currentActiveFilters[index]['date'].start = value; 
+                    if (type === 'date-start') currentActiveFilters[index]['date'].start = value;
                     if (type === 'date-end') currentActiveFilters[index]['date'].end = value;
                 } else {
                     currentActiveFilters[index][type] = value;
                 }
             }
         });
-      
-        previousFilterValues = {}; 
+
+        previousFilterValues = {};
         for (const index in currentActiveFilters) {
             if (currentActiveFilters.hasOwnProperty(index)) {
                 previousFilterValues[index] = currentActiveFilters[index];
@@ -257,36 +286,36 @@ $('#customf-apply-filter').on('click', function () {
             const cleanedRowData = {};
             selectedColumns.forEach(idx => {
                 if (columnTypesCache[idx] !== 'ignored') {
-                    const cell = rowData[idx];
-                    const tempDiv = document.createElement('div');
-                    tempDiv.innerHTML = cell;
-                    cleanedRowData[idx] = (tempDiv.textContent || tempDiv.innerText || "").trim();
+                           const cell = rowData[idx];
+cleanedRowData[idx] = cellToText(cell);
                 }
             });
 
-            for (const index in previousFilterValues) { 
+            for (const index in previousFilterValues) {
                 if (!previousFilterValues.hasOwnProperty(index)) continue;
 
-                const filtersForColumn = previousFilterValues[index]; 
+                const filtersForColumn = previousFilterValues[index];
                 const colIndex = parseInt(index);
                 const columnType = columnTypesCache[colIndex];
 
                 switch (columnType) {
                     case 'date':
+      
                         const dateFilters = filtersForColumn['date'];
                         if (dateFilters) {
                             const cellDate = parsedDatesCache[dataIndex]?.[colIndex];
                             const filterStartDate = dateFilters.start ? new Date(dateFilters.start) : null;
                             const filterEndDate = dateFilters.end ? new Date(dateFilters.end) : null;
-                        
-                        if (dataIndex < 3) { 
+                                                       
+                        if (dataIndex < 3) {
                             console.log("[DEBUG] Filtre Tarih Aralığı (" + dataIndex + ". satır):",
                                 "Start:", filterStartDate,
                                 "End:", filterEndDate,
                                 "Hücre Tarihi:", cellDate
                             );
+                             
                         }
-                                
+
                             if (!cellDate) {
                                 if (filterStartDate || filterEndDate) {
                                     pass = false;
@@ -300,12 +329,19 @@ $('#customf-apply-filter').on('click', function () {
                                 if (cellTime < startTime) pass = false;
                             }
 
-                            if (filterEndDate && cellDate && pass) { // pass kontrolü önceki filtrenin geçilip geçilmediğini kontrol eder
+                            if (filterEndDate && cellDate && pass) {
                                 const cellTime = cellDate.getTime();
                                 const endTime = filterEndDate.getTime();
                                 if (cellTime > endTime) pass = false;
                             }
+                           console.log("[DEBUG] Applied Date Filter Summary:", {
+    start: filterStartDate,
+    end: filterEndDate,
+    totalRows: table.rows().count(),
+    matchedRows: table.rows({ filter: 'applied' }).count()
+});
                         }
+    
                         break;
                     case 'number':
                         const rangeFilters = filtersForColumn['range'];
@@ -319,9 +355,9 @@ $('#customf-apply-filter').on('click', function () {
                         break;
                     case 'text':
                         const textFilter = filtersForColumn['text'];
-                        if (textFilter && !cleanedRowData[colIndex]?.toLowerCase().includes(textFilter.toLowerCase())) {
-                            pass = false;
-                        }
+                                if (textFilter && !normTR(cleanedRowData[colIndex]).includes(normTR(textFilter))) {
+    pass = false;
+}
                         break;
                     case 'select':
                         const selectFilter = filtersForColumn['select'];
@@ -342,214 +378,181 @@ $('#customf-apply-filter').on('click', function () {
     } catch (e) {
         console.error("Filtre uygulama hatası:", e);
     }
+                        
+                   console.log("[DEBUG] Filter applied. Remaining rows:",
+    $('#example1').DataTable().rows({ filter: 'applied' }).count()
+);
+
 });
-function isValidDate(dateStr) {
-    if (!dateStr || typeof dateStr !== 'string') return false;
+        function isValidDate(val) {
 
-     const digits = (dateStr.match(/\d/g) || []).length;
-    const dots = (dateStr.match(/\./g) || []).length;
-    const colons = (dateStr.match(/:/g) || []).length;
+    if (val instanceof Date && !isNaN(val)) return true;
 
-        if (digits >= 8 && dots === 2 && colons === 2) {
-    console.log("[DEBUG] Özel Tarih Formatı Kabul Edildi:", dateStr);
-    return true;
-}
+    
+    if (val == null || val === '') return false;
 
-    const dateFormats = [
-        /^\d{1,2}\.\d{1,2}\.\d{4}$/,                          // dd.MM.yyyy
-        /^\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}$/,          // dd.MM.yyyy HH:mm
-        /^\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}:\d{2}$/     // dd.MM.yyyy HH:mm:ss
-    ];
+ 
+    if (typeof val !== 'string') val = cellToText(val);
 
 
-    const isFormatValid = dateFormats.some(format => {
-        const match = dateStr.match(format);
-        return match && match[0] === dateStr; 
-    });
-    if (!isFormatValid) return false;
-
-    const date = parseDate(dateStr);
-    if (!date || isNaN(date.getTime())) return false;
-
-    const parts = dateStr.split(/[\.\s:]/);
-    const day = parseInt(parts[0]);
-    const month = parseInt(parts[1]);
-    const year = parseInt(parts[2]);
-
-    return (
-        month >= 1 && month <= 12 &&
-        day >= 1 && day <= new Date(year, month, 0).getDate()
-    );
-}
-
-    function parseDate(dateStr) {
-    console.log("[DEBUG] parseDate Girdisi:", dateStr);
-    if (!dateStr) {
-        console.warn("[WARN] Boş tarih değeri!");
-        return null;
-    }
-
-    if (dateStr instanceof Date && !isNaN(dateStr.getTime())) {
-        return dateStr;
-    }
-
-    if (typeof dateStr === 'object' && dateStr.toString) {
-        dateStr = dateStr.toString();
+    if (/^\d{4}-\d{2}-\d{2}([T\s].*)?$/.test(val)) {
+        return !isNaN(new Date(val));
     }
 
 
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = dateStr;
-    dateStr = (tempDiv.textContent || tempDiv.innerText || "").trim();
-
-   
-    dateStr = dateStr.replace(/\s+/g, ' ').replace(/[\u00A0]/g, ' ').trim();
-
-   
-    if (!dateStr || typeof dateStr !== 'string') return null;
+    const aspMatch = String(val).match(/\/Date\((\d+)\)\//);
+    if (aspMatch) {
+        return !isNaN(new Date(parseInt(aspMatch[1], 10)));
+    }
 
   
-    const trimmedStr = dateStr;
-
-
-    if (/^\d{4}-\d{2}-\d{2}([T\s].*)?$/.test(trimmedStr)) {
-        const isoDate = new Date(trimmedStr);
-        if (!isNaN(isoDate.getTime())) return isoDate;
-    }
-
-
-    if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(trimmedStr) || /^\d{4}\/\d{2}\/\d{2}/.test(trimmedStr)) {
-        const tryDate = new Date(trimmedStr);
-        if (!isNaN(tryDate.getTime())) return tryDate;
-    }
-
-
-    const formats = [
-        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/, handler: (m) => new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6])) },
-        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/, handler: (m) => new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5])) },
-        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, handler: (m) => new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) }
+    const trPatterns = [
+        /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
+        /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/,
+        /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/
     ];
+    for (const pattern of trPatterns) {
+        if (pattern.test(val)) return true;
+    }
 
-    for (const { regex, handler } of formats) {
-        const match = trimmedStr.match(regex);
+    return false;
+}
+
+               function parseDate(val) {
+    if (val instanceof Date && !isNaN(val)) return val;
+    if (val == null) return null;
+    if (typeof val !== 'string') val = cellToText(val);
+    if (!val) return null;
+
+    
+    if (/^\d{4}-\d{2}-\d{2}([T\s].*)?$/.test(val)) {
+        const d = new Date(val);
+        return isNaN(d) ? null : d;
+    }
+
+
+    const aspMatch = val.match(/\/Date\((\d+)\)\//);
+    if (aspMatch) return new Date(parseInt(aspMatch[1], 10));
+
+ 
+    const trFormats = [
+        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/, fn: m => new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +m[6]) },
+        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/,          fn: m => new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5]) },
+        { regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,                              fn: m => new Date(+m[3], +m[2]-1, +m[1]) }
+    ];
+    for (const { regex, fn } of trFormats) {
+        const match = val.match(regex);
         if (match) {
-            try {
-                const date = handler(match);
-                if (!isNaN(date.getTime())) return date;
-            } catch (e) {
-                console.error("Tarih dönüşüm hatası:", e);
-            }
+            const d = fn(match);
+            return isNaN(d) ? null : d;
         }
     }
 
-    console.warn("Tarih formatı tanınmadı:", dateStr);
     return null;
 }
 
-               function cacheColumnDataAndTypes(tableId) {
-    const table = $(`#${tableId}`).DataTable();
-    const allData = table.rows().data().toArray();
-    const columnsCount = table.columns().header().toArray().length;
 
+                function cacheColumnDataAndTypes(tableId) {
+    const table = $(`#${tableId}`).DataTable();
+
+   
     columnTypesCache = {};
     parsedDatesCache = [];
 
-    // 1. Sütun başlıklarına göre ön filtreleme
-    table.columns().every(function(index) {
-        const colHeader = this.header();
-        const colName = $(colHeader).text().trim().toLowerCase();
-        if (colName.includes('tarih') || colName.includes('date')) {
-            columnTypesCache[index] = 'date';
+    const colCount = table.columns().header().toArray().length;
+
+    
+    table.columns().every(function (i) {
+        const name = $(this.header()).text().trim().toLowerCase();
+        if (name.includes('tarih') || name.includes('date')) {
+            columnTypesCache[i] = 'date';
         }
     });
 
-    // 2. Veri analizi ile tip tespiti
-    const sampleSize = Math.min(300, allData.length);
-    for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
-        if (columnTypesCache[colIndex]) continue;
 
-        const uniqueValues = new Set();
-        for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
-            const cell = allData[rowIndex][colIndex];
-            if (!cell) continue;
+    for (let i = 0; i < colCount; i++) {
+        if (columnTypesCache[i]) continue;
 
-            let cellText;
-            if (typeof cell === 'object' && cell.toString) {
-                cellText = cell.toString();
-            } else {
-                const tempDiv = document.createElement('div');
-                tempDiv.innerHTML = cell;
-                cellText = (tempDiv.textContent || tempDiv.innerText || "").trim();
-            }
+     
+        let hasDataOrderDate = false;
+        $(table.column(i).nodes()).each(function () {
+            const $td = $(this);
+      
+            let v = $td.attr('data-order') || $td.data('order');
+      
+            if (!v) v = $td.find('[data-order]').attr('data-order');
+            if (v && isValidDate(v)) { hasDataOrderDate = true; return false; }
+        });
+        if (hasDataOrderDate) { columnTypesCache[i] = 'date'; continue; }
 
-            if (cellText) {
-                uniqueValues.add(cellText);
-                if (uniqueValues.size > 10) break;
-            }
-        }
 
-        if (uniqueValues.size > 0 && uniqueValues.size <= 10) {
-            columnTypesCache[colIndex] = 'select';
-            continue;
-        }
-
-        let dateCount = 0, numberCount = 0, totalChecked = 0;
-        for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
-            const cell = allData[rowIndex][colIndex];
-            if (!cell) continue;
-
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = cell;
-            const cellText = (tempDiv.textContent || tempDiv.innerText || "").trim();
-            if (!cellText) continue;
-
-            totalChecked++;
-            if (isValidDate(cellText)) dateCount++;
-            else if (!isNaN(parseFloat(cellText.replace(',', '.')))) numberCount++;
-        }
-
-        if (totalChecked > 0) {
-            columnTypesCache[colIndex] = dateCount / totalChecked > 0.6 ? 'date' :
-                                        numberCount / totalChecked > 0.75 ? 'number' : 'text';
-        } else {
-            columnTypesCache[colIndex] = 'text';
+        const isVisible = table.column(i).visible();
+        const sample = table.column(i).data().toArray()
+            .slice(0, 100)
+            .map(cellToText);
+        const looksIso = sample.length &&
+            sample.every(v => !v || /^\d{4}-\d{2}-\d{2}([T\s].*)?$/.test(v));
+        if (!isVisible && looksIso) {
+            columnTypesCache[i] = 'date';
         }
     }
 
-    // 3. Tarih verilerini önbelleğe al (DEBUG özellikli yeni versiyon)
-    for (let rowIndex = 0; rowIndex < allData.length; rowIndex++) {
-        const row = allData[rowIndex];
-        parsedDatesCache[rowIndex] = {}; // Her satır için yeni object
 
-        for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
-            if (columnTypesCache[colIndex] === 'date') {
-                const cell = row[colIndex];
-                const tempDiv = document.createElement('div');
-                tempDiv.innerHTML = cell;
-                const cleanedCell = (tempDiv.textContent || tempDiv.innerText || "").trim();
-                const parsed = parseDate(cleanedCell);
-                parsedDatesCache[rowIndex][colIndex] = parsed;
+    for (let i = 0; i < colCount; i++) {
+        if (columnTypesCache[i]) continue;
 
-                // DEBUG için ilk 3 satır
-                if (rowIndex < 3) {
-                    console.log(`[CACHE DEBUG] Satır ${rowIndex}, Sütun ${colIndex}:`, {
-                        "Ham Veri": cell,
-                        "Temizlenmiş": cleanedCell,
-                        "Parse Sonucu": parsed,
-                        "Sütun Tipi": columnTypesCache[colIndex]
-                    });
-                }
+        let dateCount = 0, numberCount = 0, total = 0;
+        const uniq = new Set();
 
-                if (!parsed) {
-                    console.warn(`Tarih parse edilemedi - Satır ${rowIndex}, Sütun ${colIndex}:`, cleanedCell);
-                }
-            }
-        }
+        table.column(i).data().each(function (cell) {
+            const txt = cellToText(cell);
+            if (!txt) return;
+            total++;
+            uniq.add(txt);
+            if (isValidDate(txt)) dateCount++;
+            else if (!isNaN(parseFloat(txt.replace(',', '.')))) numberCount++;
+        });
+
+        if (dateCount > total * 0.6) columnTypesCache[i] = 'date';
+        else if (numberCount > total * 0.75) columnTypesCache[i] = 'number';
+        else if (uniq.size > 0 && uniq.size <= 10) columnTypesCache[i] = 'select';
+        else columnTypesCache[i] = 'text';
     }
 
-    console.log("[DEBUG] Sütun Tip Önbelleği:", columnTypesCache);
-    console.log("[DEBUG] İlk 5 Satır Tarih Önbelleği:", parsedDatesCache.slice(0, 5));
+ 
+    const rows = table.rows({ order: 'applied', search: 'applied' }).indexes();
+    rows.each(function (rowIdx) {
+        parsedDatesCache[rowIdx] = {};
+        for (let i = 0; i < colCount; i++) {
+            if (columnTypesCache[i] !== 'date') continue;
+
+         
+            const cellNode = table.cell(rowIdx, i).node();
+            const $td = $(cellNode);
+
+       
+            let rawOrder = $td.attr('data-order') || $td.data('order');
+            if (!rawOrder) rawOrder = $td.find('[data-order]').attr('data-order');
+
+            let d = null;
+            if (rawOrder) {
+                d = parseDate(rawOrder);
+            }
+        
+            if (!d) {
+                const txt = cellToText(table.cell(rowIdx, i).data());
+                d = parseDate(txt);
+            }
+
+            parsedDatesCache[rowIdx][i] = d || null;
+        }
+    });
+
+           console.log("[DEBUG] Column Types:", columnTypesCache);
+           console.log("[DEBUG] parsedDatesCache Sample:", parsedDatesCache.slice(0, 5));
+
 }
+
 
 document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('customf-filter-modal');
@@ -561,8 +564,4 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.style.display = 'none';
     };
 });
-        
-
-
-
 
