@@ -143,76 +143,72 @@ function populateColumnSelector(tableId) {
     }
 }
 
-function generateCustomfFilterForm(tableId) {
-    try {
-        const table = $(`#${tableId}`).DataTable();
-        const columns = table.columns().header().toArray();
-        const selectedIndexes = $('#columnSelector').val()?.map(Number) || [];
-        let formHtml = "";
-        selectedIndexes.forEach(index => {
-            try {
-                const col = columns[index];
-                const colName = $(col).text().trim();
-                if (!colName || colName === "İşlemler") return;
+ function generateCustomfFilterForm(tableId) {
+     try {
+         const table = $(`#${tableId}`).DataTable();
+         const columns = table.columns().header().toArray();
+         const selectedIndexes = $('#columnSelector').val()?.map(Number) || [];
+         let formHtml = "";
+         selectedIndexes.forEach(index => {
+             try {
+                 const col = columns[index];
+                 const colName = $(col).text().trim();
+                 if (!colName || colName === "İşlemler") return;
 
-                const columnType = columnTypesCache[index] || 'text';
+                 const columnType = columnTypesCache[index] || 'text';
 
-                const prev = previousFilterValues[index] || {};
+                 const prev = previousFilterValues[index] || {};
 
-                formHtml += `<div class="customf-input-group"><label>${colName}</label>`;
-                if (columnType === 'date') {
-                    const startVal = (prev['date'] && prev['date'].start) ? prev['date'].start : '';
-                    const endVal = (prev['date'] && prev['date'].end) ? prev['date'].end : '';
-                    formHtml += `<div class="customf-inline-inputs">`;
-                    formHtml += `<input type="datetime-local" class="filter-input" data-type="date-start" data-index="${index}" value="${startVal}">`;
-                    formHtml += `<input type="datetime-local" class="filter-input" data-type="date-end" data-index="${index}" value="${endVal}">`;
-                    formHtml += `</div>`;
-                console.log("[DEBUG] Tarih Input Değerleri:",
-                     "Sütun:", colName,
-                     "Start:", startVal,
-                     "End:", endVal
-                 );
-                } else if (columnType === 'number') {
-                    const min = (prev['range'] && !isNaN(prev['range'][0])) ? prev['range'][0] : '';
-                    const max = (prev['range'] && !isNaN(prev['range'][1])) ? prev['range'][1] : '';
-                    formHtml += `<div class="customf-inline-inputs">`;
-                    formHtml += `<input type="number" class="filter-input" data-type="range" data-index="${index}" placeholder="Min" value="${min}">`;
-                    formHtml += `<input type="number" class="filter-input" data-type="range" data-index="${index}" placeholder="Max" value="${max}">`;
-                    formHtml += `</div>`;
-                } else {
-                    const allDataForColumn = table.column(index).data().toArray();
-                    const sampleForSelect = allDataForColumn.slice(0, Math.min(allDataForColumn.length, 500)).map(cell => {
-                        const tempDiv = document.createElement('div');
-                        tempDiv.innerHTML = cell;
-                        return (tempDiv.textContent || tempDiv.innerText || "").trim();
-                    }).filter(v => v);
-                    const uniqueValues = [...new Set(sampleForSelect)];
-                    const useSelect = uniqueValues.length > 0 && uniqueValues.length <= 10;
+                 formHtml += `<div class="customf-input-group"><label>${colName}</label>`;
+                 if (columnType === 'date') {
+                     const startVal = (prev['date'] && prev['date'].start) ? prev['date'].start : '';
+                     const endVal = (prev['date'] && prev['date'].end) ? prev['date'].end : '';
+                     formHtml += `<div class="customf-inline-inputs">`;
+                     formHtml += `<input type="datetime-local" class="filter-input" data-type="date-start" data-index="${index}" value="${startVal}">`;
+                     formHtml += `<input type="datetime-local" class="filter-input" data-type="date-end" data-index="${index}" value="${endVal}">`;
+                     formHtml += `</div>`;
+                 console.log("[DEBUG] Tarih Input Değerleri:",
+                      "Sütun:", colName,
+                      "Start:", startVal,
+                      "End:", endVal
+                  );
+                 } else if (columnType === 'number') {
+                     const min = (prev['range'] && !isNaN(prev['range'][0])) ? prev['range'][0] : '';
+                     const max = (prev['range'] && !isNaN(prev['range'][1])) ? prev['range'][1] : '';
+                     formHtml += `<div class="customf-inline-inputs">`;
+                     formHtml += `<input type="number" class="filter-input" data-type="range" data-index="${index}" placeholder="Min" value="${min}">`;
+                     formHtml += `<input type="number" class="filter-input" data-type="range" data-index="${index}" placeholder="Max" value="${max}">`;
+                     formHtml += `</div>`;
+                 } else {
+                     const allDataForColumn = table.column(index).data().toArray();
+                    const sampleForSelect = allDataForColumn.slice(0, 50).map(cellToText);
+                     const uniqueValues = [...new Set(sampleForSelect)];
+                     const useSelect = uniqueValues.length > 0 && uniqueValues.length <= 10;
 
-                    if (useSelect) {
-                        formHtml += `<select class="filter-input" data-type="select" data-index="${index}">`;
-                        formHtml += `<option value="">Tümü</option>`;
-                        uniqueValues.forEach(val => {
-                            const selected = (prev['select'] === val) ? 'selected' : '';
-                            formHtml += `<option value="${val}" ${selected}>${val}</option>`;
-                        });
-                        formHtml += `</select>`;
-                    } else {
-                        const val = prev['text'] || '';
-                        formHtml += `<input type="text" class="filter-input" data-type="text" data-index="${index}" placeholder="Metin giriniz" value="${val}">`;
-                    }
-                }
-                formHtml += `</div>`;
-            } catch (e) {
-                console.error(`Sütun işleme hatası (index ${index}):`, e);
-            }
-        });
-        $('#customf-dynamic-filter-form').html(formHtml || getEmptyPlaceholder());
-    } catch (e) {
-        console.error("Filtre formu oluşturma hatası:", e);
-        $('#customf-dynamic-filter-form').html('<div class="alert alert-danger">Filtre oluşturulurken hata oluştu</div>');
-    }
-}
+                     if (useSelect) {
+                         formHtml += `<select class="filter-input" data-type="select" data-index="${index}">`;
+                         formHtml += `<option value="">Tümü</option>`;
+                         uniqueValues.forEach(val => {
+                             const selected = (prev['select'] === val) ? 'selected' : '';
+                             formHtml += `<option value="${val}" ${selected}>${val}</option>`;
+                         });
+                         formHtml += `</select>`;
+                     } else {
+                         const val = prev['text'] || '';
+                         formHtml += `<input type="text" class="filter-input" data-type="text" data-index="${index}" placeholder="Metin giriniz" value="${val}">`;
+                     }
+                 }
+                 formHtml += `</div>`;
+             } catch (e) {
+                 console.error(`Sütun işleme hatası (index ${index}):`, e);
+             }
+         });
+         $('#customf-dynamic-filter-form').html(formHtml || getEmptyPlaceholder());
+     } catch (e) {
+         console.error("Filtre formu oluşturma hatası:", e);
+         $('#customf-dynamic-filter-form').html('<div class="alert alert-danger">Filtre oluşturulurken hata oluştu</div>');
+     }
+ }
 
 function getEmptyPlaceholder() {
     return `
@@ -359,12 +355,25 @@ cleanedRowData[idx] = cellToText(cell);
     pass = false;
 }
                         break;
-                    case 'select':
-                        const selectFilter = filtersForColumn['select'];
-                        if (selectFilter && cleanedRowData[colIndex] !== selectFilter) {
-                            pass = false;
-                        }
-                        break;
+                                           case 'select':
+const selectFilter = filtersForColumn['select'];
+if (selectFilter) {
+    const cellVal = normTR(cleanedRowData[colIndex] || '');
+    const filterVal = normTR(selectFilter || '');
+
+     console.log(`[SELECT DEBUG] Kolon: ${colIndex}`, {
+    orijinalHücre: cleanedRowData[colIndex],
+    temizlenmişHücre: cellVal,
+    seçilenFiltre: selectFilter,
+    normalizeFiltre: filterVal,
+    eşleşme: cellVal === filterVal
+});
+
+    if (cellVal !== filterVal) {
+        pass = false;
+    }
+}
+break;
                 }
 
                 if (!pass) break;
@@ -564,4 +573,5 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.style.display = 'none';
     };
 });
+
 
