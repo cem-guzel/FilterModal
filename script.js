@@ -42,10 +42,20 @@
             cacheColumnDataAndTypes("example1");
         });
 
-        function stripHtml(x) {
-    const div = document.createElement('div');
-    div.innerHTML = String(x ?? '');
-    return (div.textContent || '').replace(/\s+/g, ' ').replace(/\u00A0/g, ' ').trim();
+                  function stripHtml(x){
+  const html = String(x ?? '');
+  // Bitişik tagleri ayır (</span><span> gibi aralara ince boşluk koy)
+  const spaced = html.replace(/>(\s*)</g, '><')  // fazla boşlukları daralt
+                     .replace(/></g, '>\u2009<'); // bitişik yerlerde ince boşluk
+  const div = document.createElement('div');
+  div.innerHTML = spaced;
+  return (div.textContent || '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+        function escapeRegex(s){
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
         function cellToText(cell) {
     if (cell == null) return '';
@@ -355,25 +365,31 @@ cleanedRowData[idx] = cellToText(cell);
     pass = false;
 }
                         break;
-                                           case 'select':
-const selectFilter = filtersForColumn['select'];
-if (selectFilter) {
-    const cellVal = normTR(cleanedRowData[colIndex] || '');
+                      case 'select': {
+  const selectFilter = filtersForColumn['select'];
+  if (selectFilter) {
+    const cellVal   = normTR(cleanedRowData[colIndex] || '');
     const filterVal = normTR(selectFilter || '');
 
-     console.log(`[SELECT DEBUG] Kolon: ${colIndex}`, {
-    orijinalHücre: cleanedRowData[colIndex],
-    temizlenmişHücre: cellVal,
-    seçilenFiltre: selectFilter,
-    normalizeFiltre: filterVal,
-    eşleşme: cellVal === filterVal
-});
+    // virgül, noktalı virgül, dikey çizgi, slash ve boşlukları ayraç say
+    const boundary = '(?:^|\\s|,|;|\\||\\/)';
+    const re = new RegExp(`${boundary}${escapeRegex(filterVal)}${boundary}`, 'i');
 
-    if (cellVal !== filterVal) {
-        pass = false;
-    }
+    const match = cellVal === filterVal || re.test(` ${cellVal} `);
+
+    // DEBUG
+    console.log(`[SELECT DEBUG] Kolon: ${colIndex}`, {
+      orijinalHücre: cleanedRowData[colIndex],
+      temizlenmişHücre: cellVal,
+      seçilenFiltre: selectFilter,
+      normalizeFiltre: filterVal,
+      eslesme: match
+    });
+
+    if (!match) pass = false;
+  }
+  break;
 }
-break;
                 }
 
                 if (!pass) break;
@@ -573,5 +589,6 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.style.display = 'none';
     };
 });
+
 
 
