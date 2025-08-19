@@ -40,13 +40,14 @@
                 dom: 'Bfrtip'
             });
             cacheColumnDataAndTypes("example1");
+            stampCanonicalValues("example1");
         });
 
                   function stripHtml(x){
   const html = String(x ?? '');
-  // Bitişik tagleri ayır (</span><span> gibi aralara ince boşluk koy)
-  const spaced = html.replace(/>(\s*)</g, '><')  // fazla boşlukları daralt
-                     .replace(/></g, '>\u2009<'); // bitişik yerlerde ince boşluk
+
+  const spaced = html.replace(/>(\s*)</g, '><')  
+                     .replace(/></g, '>\u2009<');
   const div = document.createElement('div');
   div.innerHTML = spaced;
   return (div.textContent || '')
@@ -365,28 +366,36 @@ cleanedRowData[idx] = cellToText(cell);
     pass = false;
 }
                         break;
-                      case 'select': {
+                                                   case 'select': {
   const selectFilter = filtersForColumn['select'];
   if (selectFilter) {
-    const cellVal   = normTR(cleanedRowData[colIndex] || '');
-    const filterVal = normTR(selectFilter || '');
+    const api = new $.fn.dataTable.Api(settings);
+    const node = api.cell(dataIndex, colIndex).node();
 
-    // virgül, noktalı virgül, dikey çizgi, slash ve boşlukları ayraç say
-    const boundary = '(?:^|\\s|,|;|\\||\\/)';
-    const re = new RegExp(`${boundary}${escapeRegex(filterVal)}${boundary}`, 'i');
+    const filterVal = canon(selectFilter);
 
-    const match = cellVal === filterVal || re.test(` ${cellVal} `);
+    let cellVal = node ? (node.getAttribute('data-canon') || '') : '';
+    if (!cellVal) cellVal = canon(cleanedRowData[colIndex]);
 
-    // DEBUG
-    console.log(`[SELECT DEBUG] Kolon: ${colIndex}`, {
-      orijinalHücre: cleanedRowData[colIndex],
-      temizlenmişHücre: cellVal,
-      seçilenFiltre: selectFilter,
-      normalizeFiltre: filterVal,
-      eslesme: match
-    });
+    const phrase = escapeRegExp(filterVal);
 
-    if (!match) pass = false;
+          cellVal = cellVal
+
+.replace(new RegExp(`(?:${phrase})(?:\\s*${phrase})+`, 'g'), filterVal)
+.replace(/\s+/g, ' ')
+.trim();
+
+    if (cellVal !== filterVal) {
+      const token = new RegExp(`(^|\\s)${phrase}(\\s|$)`);
+      if (!token.test(cellVal)) pass = false;
+    }
+              console.log(`[SELECT DEBUG] Kolon: ${colIndex}`, {
+  orijinalHücre: cleanedRowData[colIndex],
+  temizlenmişHücre: cellVal,
+  seçilenFiltre: selectFilter,
+  normalizeFiltre: filterVal,
+
+});
   }
   break;
 }
@@ -578,7 +587,37 @@ cleanedRowData[idx] = cellToText(cell);
 
 }
 
+ function escapeRegExp(s){ 
+             return (s||'').toString().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); 
+         }
+         $('#example1').on('draw.dt', function(){
+   stampCanonicalValues("example1");
+ });
 
+ function canon(s){
+   let t = cellToText(s ?? '');
+   t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g,''); 
+   t = normTR(t);
+   t = t.replace(/[^a-z0-9]+/gi,' ').replace(/\s+/g,' ').trim();
+   return t;
+ }
+ function stampCanonicalValues(tableId){
+   const api = $('#'+tableId).DataTable();
+   const rows = api.rows({ search: 'none' }).indexes();
+   const colCount = api.columns().header().toArray().length;
+
+   rows.each(function (rowIdx){
+     for(let c=0;c<colCount;c++){
+       const node = api.cell(rowIdx, c).node();
+       if(!node) continue;
+  
+       if(!node.hasAttribute('data-canon')){
+         const raw = api.cell(rowIdx, c).data();
+         node.setAttribute('data-canon', canon(raw));
+       }
+     }
+   });
+ }
 document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('customf-filter-modal');
     const closeBtn = document.querySelector('.customf-close');
@@ -589,6 +628,7 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.style.display = 'none';
     };
 });
+
 
 
 
