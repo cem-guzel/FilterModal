@@ -444,97 +444,129 @@
         }
 
 
-                           function cacheColumnDataAndTypes(tableId) {
-        const table = $(`#${tableId}`).DataTable();
-        const allData = table.rows().data().toArray();
-        const columnsCount = table.columns().header().toArray().length;
+                              function cacheColumnDataAndTypes(tableId) {
+  const table = $(`#${tableId}`).DataTable();
+  const allData = table.rows().data().toArray();
+  const columnsCount = table.columns().header().toArray().length;
 
-        columnTypesCache = {};
-        parsedDatesCache = [];
+  columnTypesCache = {};
+  parsedDatesCache = [];
 
- 
-        table.columns().every(function (index) {
-          const colHeader = this.header();
-          const colName = $(colHeader).text().trim().toLowerCase();
-          if (colName.includes('tarih') || colName.includes('date')) {
-            columnTypesCache[index] = 'date';
-          }
-        });
 
- 
-        const sampleSize = Math.min(300, allData.length);
+  table.columns().every(function (index) {
+    const colHeader = this.header();
+    const colName = $(colHeader).text().trim().toLowerCase();
+    if (colName.includes('tarih') || colName.includes('date')) {
+      columnTypesCache[index] = 'date';
+    }
+  });
 
-        for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
-          if (columnTypesCache[colIndex]) continue;
 
-          const uniqueValues = new Set();
-          for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
-            const cell = allData[rowIndex][colIndex];
-            if (!cell) continue;
-            const t = cellToText(cell);
-            if (t) {
-              uniqueValues.add(t);
-              if (uniqueValues.size > 10) break;
-            }
-          }
-          if (uniqueValues.size > 0 && uniqueValues.size <= 10) {
-            columnTypesCache[colIndex] = 'select';
-            continue;
-          }
+  for (let i = 0; i < columnsCount; i++) {
+    if (columnTypesCache[i]) continue; 
 
-          let dateCount = 0, numberCount = 0, totalChecked = 0;
-          for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
-            const cell = allData[rowIndex][colIndex];
-            if (!cell) continue;
-            const txt = cellToText(cell);
-            if (!txt) continue;
+    let hasDomOrderDate = false;
 
-            totalChecked++;
-            if (isValidDate(txt)) dateCount++;
-            else if (!isNaN(parseFloat(txt.replace(',', '.')))) numberCount++;
-          }
 
-          if (totalChecked > 0) {
-            columnTypesCache[colIndex] =
-              (dateCount / totalChecked > 0.6) ? 'date' :
-              (numberCount / totalChecked > 0.75) ? 'number' : 'text';
-          } else {
-            columnTypesCache[colIndex] = 'text';
-          }
-        }
+    $(table.column(i).nodes()).each(function () {
 
-    
-        for (let rowIndex = 0; rowIndex < allData.length; rowIndex++) {
-          parsedDatesCache[rowIndex] = {};
-          const row = allData[rowIndex];
+      let v = this.getAttribute('data-order') || $(this).data('order');
 
-          for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
-            if (columnTypesCache[colIndex] !== 'date') continue;
 
-            const cell = row[colIndex];
-            let d = null;
+      if (!v) {
+        const inner = this.querySelector('[data-order]');
+        if (inner) v = inner.getAttribute('data-order') || $(inner).data('order');
+      }
 
-        
-            const rawOrder = extractDataOrder(cell);
-            if (rawOrder && isValidDate(rawOrder)) {
-              d = parseDate(rawOrder);
-            }
-        
-            if (!d) {
-              const txt = cellToText(cell);
-              d = parseDate(txt);
-            }
-            parsedDatesCache[rowIndex][colIndex] = d || null;
-          }
-        }
+      if (v && isValidDate(v)) { 
+        hasDomOrderDate = true;
+        return false;
+      }
+    });
 
- 
-        buildTextAndCanonCaches(tableId);
+    if (hasDomOrderDate) {
+      columnTypesCache[i] = 'date';
+    }
+  }
 
-                   console.log("[DEBUG] Column Types:", columnTypesCache);
-                   console.log("[DEBUG] parsedDatesCache Sample:", parsedDatesCache.slice(0, 5));
 
-        }
+
+  const sampleSize = Math.min(300, allData.length);
+
+  for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
+    if (columnTypesCache[colIndex]) continue;
+
+    const uniqueValues = new Set();
+    for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
+      const cell = allData[rowIndex][colIndex];
+      if (!cell) continue;
+      const t = cellToText(cell);
+      if (t) {
+        uniqueValues.add(t);
+        if (uniqueValues.size > 10) break;
+      }
+    }
+    if (uniqueValues.size > 0 && uniqueValues.size <= 10) {
+      columnTypesCache[colIndex] = 'select';
+      continue;
+    }
+
+    let dateCount = 0, numberCount = 0, totalChecked = 0;
+    for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
+      const cell = allData[rowIndex][colIndex];
+      if (!cell) continue;
+      const txt = cellToText(cell);
+      if (!txt) continue;
+
+      totalChecked++;
+      if (isValidDate(txt)) dateCount++;
+      else if (!isNaN(parseFloat(txt.replace(',', '.')))) numberCount++;
+    }
+
+    if (totalChecked > 0) {
+      columnTypesCache[colIndex] =
+        (dateCount / totalChecked > 0.6) ? 'date' :
+        (numberCount / totalChecked > 0.75) ? 'number' : 'text';
+    } else {
+      columnTypesCache[colIndex] = 'text';
+    }
+  }
+
+
+  for (let rowIndex = 0; rowIndex < allData.length; rowIndex++) {
+    parsedDatesCache[rowIndex] = {};
+    const row = allData[rowIndex];
+
+    for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
+      if (columnTypesCache[colIndex] !== 'date') continue;
+
+      const cell = row[colIndex];
+      let d = null;
+
+  
+      let rawOrder = getOrderFromDom(table, rowIndex, colIndex);
+      if (rawOrder && isValidDate(rawOrder)) d = parseDate(String(rawOrder));
+
+
+      if (!d && typeof cell === 'object' && cell) {
+        const ortho = cell.sort ?? cell.order ?? cell.value ?? null;
+        if (ortho && isValidDate(ortho)) d = parseDate(String(ortho));
+      }
+
+
+      if (!d) {
+        const txt = cellToText(cell);
+        d = parseDate(txt);
+      }
+      parsedDatesCache[rowIndex][colIndex] = d || null;
+    }
+  }
+
+  buildTextAndCanonCaches(tableId);
+
+  console.log("[DEBUG] Column Types:", columnTypesCache);
+  console.log("[DEBUG] parsedDatesCache Sample:", parsedDatesCache.slice(0, 5));
+}
 
          function escapeRegExp(s){
                      return (s||'').toString().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -548,7 +580,20 @@
            t = t.replace(/[^a-z0-9]+/gi,' ').replace(/\s+/g,' ').trim();
            return t;
          }
+                 function getOrderFromDom(table, r, c) {
+  const node = table.cell(r, c).node();
+  if (!node) return null;
 
+  let v = node.getAttribute('data-order') || $(node).data('order');
+  if (!v) {
+    const inner = node.querySelector('[data-order]');
+    if (inner) v = inner.getAttribute('data-order') || $(inner).data('order');
+  }
+  return v ?? null;
+}
+               $('#example1').on('draw.dt', function () {
+  buildTextAndCanonCaches('example1');
+});
         document.addEventListener('DOMContentLoaded', function () {
             const modal = document.getElementById('customf-filter-modal');
             const closeBtn = document.querySelector('.customf-close');
@@ -559,6 +604,7 @@
                 modal.style.display = 'none';
             };
         });
+
 
 
 
