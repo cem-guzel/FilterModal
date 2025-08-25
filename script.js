@@ -44,18 +44,18 @@
             cacheColumnDataAndTypes("example1");
         });
 
-                                  function stripHtml(x){
-          const html = String(x ?? '');
+                                              function stripHtml(x){
+  const html = String(x ?? '');
+  const spaced = html.replace(/>(\s*)</g, '><').replace(/></g, '>\u2009<');
+  const div = document.createElement('div');
+  div.innerHTML = spaced;
+  return (div.textContent || '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/([a-zğüşiöç])([A-ZĞÜŞİÖÇ])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-          const spaced = html.replace(/>(\s*)</g, '><')
-                             .replace(/></g, '>\u2009<');
-          const div = document.createElement('div');
-          div.innerHTML = spaced;
-          return (div.textContent || '')
-            .replace(/\u00A0/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-        }
 
                 function cellToText(cell) {
             if (cell == null) return '';
@@ -76,12 +76,14 @@
 
             return stripHtml(cell);
         }
-        function normTR(s){
-          if(s==null) return '';
-          let t=s.toString().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
-          t=t.replace(/İ/g,'I').replace(/ı/g,'i');
-          return t.toLocaleLowerCase('tr');
-        }
+             function normTR(s){
+  if (s == null) return '';
+  let t = s.toString().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+
+  t = t.replace(/[İI]/g,'I').replace(/ı/g,'i');
+  t = t.toLowerCase(); 
+  return t;
+}
                 function extractDataOrder(html){
           const m = String(html || '').match(/data-order=["']([^"']+)["']/i);
           return m ? m[1] : null;
@@ -338,22 +340,25 @@
             }
 
        
-            if ('select' in fset) {                   
-              const sel = fset.select;
-              if (sel) {
-                const f = canon(sel);                   
-                const p = escapeRegExp(f);
-           
-                let hay = cellCanon.replace(new RegExp(`(?:${p})(?:\\s*${p})+`, 'g'), f)
-                                   .replace(/\s+/g, ' ')
-                                   .trim();
-           
-                const token = new RegExp(`(^|\\s)${p}(\\s|$)`);
-                if (!token.test(hay)) return false;
-              }
-              continue;
-            }
+                       if ('select' in fset) {
+  const sel = fset.select;
+  if (sel) {
+    const f = canon(sel);                
+    const p = escapeRegExp(f);
+    let hay = cellCanon;                  
 
+    hay = hay.replace(new RegExp(`(?:${p})(?:\\s*${p})+`, 'g'), f);
+    hay = hay.replace(/\s+/g, ' ').trim();
+
+    const token = new RegExp(`(^|\\s)${p}(\\s|$)`);
+    const match = token.test(hay);
+
+   
+
+    if (!match) return false;
+  }
+  continue;
+}
   
             if (fset.text) {
               const f = canon(fset.text);
@@ -573,13 +578,13 @@
                  }
 
 
-         function canon(s){
-           let t = cellToText(s ?? '');
-           t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
-           t = normTR(t);
-           t = t.replace(/[^a-z0-9]+/gi,' ').replace(/\s+/g,' ').trim();
-           return t;
-         }
+           function canon(s){
+  let t = cellToText(s ?? '');
+  t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+  t = normTR(t); 
+  t = t.replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
+  return t;
+}
                  function getOrderFromDom(table, r, c) {
   const node = table.cell(r, c).node();
   if (!node) return null;
@@ -604,6 +609,7 @@
                 modal.style.display = 'none';
             };
         });
+
 
 
 
