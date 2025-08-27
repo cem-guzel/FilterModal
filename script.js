@@ -203,11 +203,7 @@
                              formHtml += `<input type="datetime-local" class="filter-input" data-type="date-start" data-index="${index}" value="${startVal}">`;
                              formHtml += `<input type="datetime-local" class="filter-input" data-type="date-end" data-index="${index}" value="${endVal}">`;
                              formHtml += `</div>`;
-                         console.log("[DEBUG] Tarih Input Değerleri:",
-                              "Sütun:", colName,
-                              "Start:", startVal,
-                              "End:", endVal
-                          );
+                        
                          } else if (columnType === 'number') {
                              const min = (prev['range'] && !isNaN(prev['range'][0])) ? prev['range'][0] : '';
                              const max = (prev['range'] && !isNaN(prev['range'][1])) ? prev['range'][1] : '';
@@ -216,23 +212,26 @@
                              formHtml += `<input type="number" class="filter-input" data-type="range" data-index="${index}" placeholder="Max" value="${max}">`;
                              formHtml += `</div>`;
                          } else {
-                             const allDataForColumn = table.column(index).data().toArray();
-                            const sampleForSelect = allDataForColumn.slice(0, 200).map(cellToText);
-                             const uniqueValues = [...new Set(sampleForSelect)];
-                             const useSelect = uniqueValues.length > 0 && uniqueValues.length <= 10;
+                                                    const colData = table.column(index).data().toArray();
+const sampleIdx = stratifiedIndices(colData.length, 400);
+const uniqueValues = new Set();
+for (const ii of sampleIdx) uniqueValues.add(cellToText(colData[ii]));
 
-                             if (useSelect) {
-                                 formHtml += `<select class="filter-input" data-type="select" data-index="${index}">`;
-                                 formHtml += `<option value="">Tümü</option>`;
-                                 uniqueValues.forEach(val => {
-                                     const selected = (prev['select'] === val) ? 'selected' : '';
-                                     formHtml += `<option value="${val}" ${selected}>${val}</option>`;
-                                 });
-                                 formHtml += `</select>`;
-                             } else {
-                                 const val = prev['text'] || '';
-                                 formHtml += `<input type="text" class="filter-input" data-type="text" data-index="${index}" placeholder="Metin giriniz" value="${val}">`;
-                             }
+
+const useSelect = (columnTypesCache[index] !== 'number') && uniqueValues.size > 0 && uniqueValues.size <= 10;
+
+if (useSelect) {
+  formHtml += `<select class="filter-input" data-type="select" data-index="${index}">
+                 <option value="">Tümü</option>`;
+  [...uniqueValues].forEach(val => {
+    const selected = (prev['select'] === val) ? 'selected' : '';
+    formHtml += `<option value="${val}" ${selected}>${val}</option>`;
+  });
+  formHtml += `</select>`;
+} else {
+  const val = prev['text'] || '';
+  formHtml += `<input type="text" class="filter-input" data-type="text" data-index="${index}" placeholder="Metin giriniz" value="${val}">`;
+}
                          }
                          formHtml += `</div>`;
                      } catch (e) {
@@ -288,10 +287,12 @@
                         if (!currentActiveFilters[index]) currentActiveFilters[index] = {};
                         if (type === 'range') {
                             const inputs = $(`input[data-type="range"][data-index="${index}"]`);
-                            currentActiveFilters[index][type] = [
-                                parseFloat(inputs.eq(0).val().replace(',', '.')) || -Infinity,
-                                parseFloat(inputs.eq(1).val().replace(',', '.')) || Infinity
-                            ];
+                                                       const vMin = parseLocaleNumber(inputs.eq(0).val());
+const vMax = parseLocaleNumber(inputs.eq(1).val());
+currentActiveFilters[index][type] = [
+  Number.isFinite(vMin) ? vMin : -Infinity,
+  Number.isFinite(vMax) ? vMax :  Infinity
+];
                         } else if (type === 'date-start' || type === 'date-end') {
                             if (!currentActiveFilters[index]['date']) currentActiveFilters[index]['date'] = { start: null, end: null };
                             if (type === 'date-start') currentActiveFilters[index]['date'].start = value;
@@ -333,11 +334,15 @@
             }
 
      
-            if (fset.range) {
-              const num = parseFloat(cellText.replace(',', '.')) || 0;
-              if (num < fset.range[0] || num > fset.range[1]) return false;
-              continue;
-            }
+                  if (fset.range) {
+  const api = $('#example1').DataTable();
+  let num = getNumericOrtho(api, dataIndex, colIndex);
+  if (!Number.isFinite(num)) num = parseLocaleNumber(cellText);
+  if (!Number.isFinite(num)) return false;
+
+  if (num < fset.range[0] || num > fset.range[1]) return false;
+  continue;
+}
 
        
                        if ('select' in fset) {
@@ -449,7 +454,7 @@
         }
 
 
-                              function cacheColumnDataAndTypes(tableId) {
+                                          function cacheColumnDataAndTypes(tableId) {
   const table = $(`#${tableId}`).DataTable();
   const allData = table.rows().data().toArray();
   const columnsCount = table.columns().header().toArray().length;
@@ -472,18 +477,13 @@
 
     let hasDomOrderDate = false;
 
-
     $(table.column(i).nodes()).each(function () {
-
       let v = this.getAttribute('data-order') || $(this).data('order');
-
-
       if (!v) {
         const inner = this.querySelector('[data-order]');
         if (inner) v = inner.getAttribute('data-order') || $(inner).data('order');
       }
-
-      if (v && isValidDate(v)) { 
+      if (v && isValidDate(v)) {
         hasDomOrderDate = true;
         return false;
       }
@@ -494,46 +494,43 @@
     }
   }
 
-
-
-  const sampleSize = Math.min(300, allData.length);
-
+ 
   for (let colIndex = 0; colIndex < columnsCount; colIndex++) {
     if (columnTypesCache[colIndex]) continue;
 
-    const uniqueValues = new Set();
-    for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
-      const cell = allData[rowIndex][colIndex];
-      if (!cell) continue;
-      const t = cellToText(cell);
-      if (t) {
-        uniqueValues.add(t);
-        if (uniqueValues.size > 10) break;
-      }
-    }
-    if (uniqueValues.size > 0 && uniqueValues.size <= 10) {
-      columnTypesCache[colIndex] = 'select';
-      continue;
+    const colHeader = table.columns().header()[colIndex];
+    const headerName = $(colHeader).text().trim().toLowerCase();
+
+
+    const headerLooksNumber = /(miktar|tutar|fiyat|adet|ücret|bakiye|bor[çc]|kredi|stok|\bid\b|\bno\b|say[ıi]s[ıi])/i.test(headerName);
+
+    const colData = table.column(colIndex).data().toArray();
+    const idxs = stratifiedIndices(colData.length, 600);
+
+    let checked = 0, numberCount = 0, dateCount = 0;
+    const uniqForSelect = new Set();
+
+    for (const i of idxs) {
+      const cell = colData[i];
+      const txt  = cellToText(cell);
+      if (txt) uniqForSelect.add(txt);
+      checked++;
+
+      if (isValidDate(txt)) { dateCount++; continue; }
+
+    
+      let n = getNumericOrtho(table, i, colIndex);
+      if (!Number.isFinite(n)) n = parseLocaleNumber(txt);
+      if (Number.isFinite(n)) numberCount++;
     }
 
-    let dateCount = 0, numberCount = 0, totalChecked = 0;
-    for (let rowIndex = 0; rowIndex < sampleSize; rowIndex++) {
-      const cell = allData[rowIndex][colIndex];
-      if (!cell) continue;
-      const txt = cellToText(cell);
-      if (!txt) continue;
-
-      totalChecked++;
-      if (isValidDate(txt)) dateCount++;
-      else if (!isNaN(parseFloat(txt.replace(',', '.')))) numberCount++;
-    }
-
-    if (totalChecked > 0) {
-      columnTypesCache[colIndex] =
-        (dateCount / totalChecked > 0.6) ? 'date' :
-        (numberCount / totalChecked > 0.75) ? 'number' : 'text';
+    if (headerLooksNumber || (checked > 0 && numberCount / checked >= 0.75)) {
+      columnTypesCache[colIndex] = 'number';
+    } else if (checked > 0 && dateCount / checked >= 0.60) {
+      columnTypesCache[colIndex] = 'date';
     } else {
-      columnTypesCache[colIndex] = 'text';
+
+      columnTypesCache[colIndex] = (uniqForSelect.size > 0 && uniqForSelect.size <= 10) ? 'select' : 'text';
     }
   }
 
@@ -548,7 +545,7 @@
       const cell = row[colIndex];
       let d = null;
 
-  
+
       let rawOrder = getOrderFromDom(table, rowIndex, colIndex);
       if (rawOrder && isValidDate(rawOrder)) d = parseDate(String(rawOrder));
 
@@ -566,6 +563,7 @@
       parsedDatesCache[rowIndex][colIndex] = d || null;
     }
   }
+
 
   buildTextAndCanonCaches(tableId);
 
@@ -599,6 +597,57 @@
                $('#example1').on('draw.dt', function () {
   buildTextAndCanonCaches('example1');
 });
+        function stripSpacesLike(s){ return (s||'').replace(/[\u00A0\u202F\u2007\u2009]/g,' '); } 
+
+function parseLocaleNumber(raw){
+  if (raw == null) return NaN;
+  let t = cellToText(raw);
+  t = stripSpacesLike(t).replace(/\s+/g,'');  
+  t = t.replace(/[%₺$€£]/g,'');                    
+  t = t.replace(/\(([^)]+)\)/, '-$1');          
+
+
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) { t = t.replace(/\./g,'').replace(',', '.'); }
+
+  else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) { t = t.replace(/,/g,''); }
+
+  else if (t.indexOf(',') > -1 && t.indexOf('.') === -1) { t = t.replace(',', '.'); }
+
+  const n = Number(t);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function looksNumeric(raw){ return Number.isFinite(parseLocaleNumber(raw)); }
+
+
+function getNumericOrtho(api, r, c){
+  const node = api.cell(r, c).node();
+  let v = node?.getAttribute('data-order') || $(node).data('order') || null;
+  if (!v) {
+    const inner = node?.querySelector('[data-order]');
+    if (inner) v = inner.getAttribute('data-order') || $(inner).data('order');
+  }
+  if (looksNumeric(v)) return parseLocaleNumber(v);
+
+  const cell = api.rows().data().toArray()[r][c];
+  if (cell && typeof cell === 'object') {
+    const ortho = cell.sort ?? cell.order ?? cell.value;
+    if (looksNumeric(ortho)) return parseLocaleNumber(ortho);
+  }
+  return NaN;
+}
+
+
+function stratifiedIndices(n, max=400){
+  if (n <= 0) return [];
+  const k = Math.min(max, n);
+  const step = Math.max(1, Math.floor(n / k));
+  const out = [];
+  for (let i=0; i<n && out.length<k; i+=step) out.push(i);
+
+  for (let j=0; j<Math.min(50, Math.floor(k/4)); j++) out.push(Math.floor(Math.random()*n));
+  return [...new Set(out)];
+}
         document.addEventListener('DOMContentLoaded', function () {
             const modal = document.getElementById('customf-filter-modal');
             const closeBtn = document.querySelector('.customf-close');
@@ -609,6 +658,7 @@
                 modal.style.display = 'none';
             };
         });
+
 
 
 
