@@ -4,6 +4,7 @@
         let parsedDatesCache = [];
         let textCache = [];   
         let canonCache = []; 
+        let numericCache = [];
         $(document).ready(function () {
               
             const table = $('#example1').DataTable({
@@ -334,15 +335,12 @@ currentActiveFilters[index][type] = [
             }
 
      
-                  if (fset.range) {
-  const api = $('#example1').DataTable();
-  let num = getNumericOrtho(api, dataIndex, colIndex);
-  if (!Number.isFinite(num)) num = parseLocaleNumber(cellText);
-  if (!Number.isFinite(num)) return false;
-
-  if (num < fset.range[0] || num > fset.range[1]) return false;
-  continue;
-}
+                if (fset.range) {
+   const num = numericCache[dataIndex]?.[colIndex];
+   if (!Number.isFinite(num)) return false;   
+   if (num < fset.range[0] || num > fset.range[1]) return false;
+   continue;
+ }
 
        
                        if ('select' in fset) {
@@ -534,7 +532,27 @@ currentActiveFilters[index][type] = [
     }
   }
 
+          numericCache = new Array(allData.length);
+for (let r = 0; r < allData.length; r++) {
+  numericCache[r] = {};
+  for (let c = 0; c < columnsCount; c++) {
+    if (columnTypesCache[c] !== 'number') continue;
 
+    let num = NaN;
+    const cell = allData[r][c];
+
+
+    if (typeof cell === 'number') {
+      num = cell;
+    } else {
+
+      let v = getNumericOrtho(table, r, c);
+      if (!Number.isFinite(v)) v = parseLocaleNumber(cellToText(cell));
+      if (Number.isFinite(v)) num = v;
+    }
+    numericCache[r][c] = num;
+  }
+}
   for (let rowIndex = 0; rowIndex < allData.length; rowIndex++) {
     parsedDatesCache[rowIndex] = {};
     const row = allData[rowIndex];
@@ -658,6 +676,7 @@ function stratifiedIndices(n, max=400){
                 modal.style.display = 'none';
             };
         });
+
 
 
 
