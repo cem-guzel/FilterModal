@@ -587,6 +587,8 @@ for (let r = 0; r < allData.length; r++) {
 
   console.log("[DEBUG] Column Types:", columnTypesCache);
   console.log("[DEBUG] parsedDatesCache Sample:", parsedDatesCache.slice(0, 5));
+  { const api=$('#example1').DataTable(); console.table(Array.from({length:5},(_,r)=>{const o={row:r}; api.columns().header().toArray().forEach((h,i)=>{ if(columnTypesCache[i]==='number') o[$(h).text().trim()]=numericCache[r]?.[i]??null;}); return o;})); }
+
 }
 
          function escapeRegExp(s){
@@ -612,9 +614,12 @@ for (let r = 0; r < allData.length; r++) {
   }
   return v ?? null;
 }
-               $('#example1').on('draw.dt', function () {
-  buildTextAndCanonCaches('example1');
-});
+const REBUILD_ON_DRAW = false;
+if (REBUILD_ON_DRAW) {
+  $('#example1').on('draw.dt', function () {
+    buildTextAndCanonCaches('example1');
+  });
+}
         function stripSpacesLike(s){ return (s||'').replace(/[\u00A0\u202F\u2007\u2009]/g,' '); } 
 
 function parseLocaleNumber(raw){
@@ -676,6 +681,7 @@ function stratifiedIndices(n, max=400){
                 modal.style.display = 'none';
             };
         });
+
 
 
 
